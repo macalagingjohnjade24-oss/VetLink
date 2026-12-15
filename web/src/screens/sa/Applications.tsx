@@ -22,6 +22,7 @@ import {
   ConsoleFooter,
   ConfirmDialog,
   DetailRow,
+  DocumentPreview,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -547,21 +548,13 @@ export function ApplicationReview() {
         <Panel title="Verification documents" subtitle={`${documents.length} uploaded`}>
           {documentError ? <Notice tone="error">{documentError}</Notice> : null}
           {documents.length ? (
-            <div className="stack--sm">
+            <div className="doc-grid">
               {documents.map((document) => (
-                <div className="row row--between doc-row" key={document.id}>
-                  <div className="doc-row__name">
-                    <p className="table__primary" title={document.name}>
-                      {document.name}
-                    </p>
-                    <p className="table__secondary">
-                      {document.kind ?? 'Document'} · {formatDate(document.uploaded_at)}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => void openDocument(document)}>
-                    Open
-                  </Button>
-                </div>
+                <DocumentPreview
+                  key={document.id}
+                  document={document}
+                  onOpen={(item) => void openDocument(item)}
+                />
               ))}
             </div>
           ) : (

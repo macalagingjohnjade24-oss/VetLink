@@ -361,7 +361,11 @@ export function RegisterApply() {
         </div>
         {field('clinicEmail', 'Clinic email', { type: 'email', hint: 'Leave empty to use your own email.' })}
         {field('contactNumber', 'Clinic contact number *', { type: 'tel' })}
-        {field('website', 'Website', { type: 'url', placeholder: 'https://' })}
+        {field('website', 'Website (optional)', {
+          type: 'url',
+          placeholder: 'https://',
+          hint: 'Leave empty if the clinic has no website.',
+        })}
         {field('yearEstablished', 'Year established', { inputMode: 'numeric', maxLength: 4 })}
       </div>
     );

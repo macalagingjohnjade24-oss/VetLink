@@ -26,6 +26,9 @@ type Form = {
   maintenance_message: string;
 };
 
+/** Hidden until maintenance mode is enforced; saved values stay unchanged. */
+const SHOW_MAINTENANCE = false;
+
 const TIMEZONES = [
   'Asia/Manila',
   'Asia/Singapore',
@@ -154,7 +157,7 @@ export function SystemSettings() {
     <div className="page">
       <PageHeader
         title="System settings"
-        subtitle="Platform identity, policy and maintenance state."
+        subtitle="Platform identity and policy."
         actions={
           <>
             <Button
@@ -233,37 +236,39 @@ export function SystemSettings() {
             </label>
           </Panel>
 
-          <Panel title="Maintenance">
-            <div className="stack--sm" style={{ display: 'grid', gap: 14 }}>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={form.maintenance_mode}
-                  onChange={(event) => update('maintenance_mode', event.target.checked)}
-                />
-                <span>
-                  Maintenance mode
-                  <p className="stat__note" style={{ marginTop: 4 }}>
-                    Informational only. This flag is stored and audited, but it does not block bookings
-                    or any other workflow. Enforcement would need changes to the Pet Owner app and is not
-                    yet implemented.
-                  </p>
-                </span>
-              </label>
-              <div className="control">
-                <label className="control__label" htmlFor="maintenance-message">
-                  Message shown to staff
+          {SHOW_MAINTENANCE ? (
+            <Panel title="Maintenance">
+              <div className="stack--sm" style={{ display: 'grid', gap: 14 }}>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={form.maintenance_mode}
+                    onChange={(event) => update('maintenance_mode', event.target.checked)}
+                  />
+                  <span>
+                    Maintenance mode
+                    <p className="stat__note" style={{ marginTop: 4 }}>
+                      Informational only. This flag is stored and audited, but it does not block bookings
+                      or any other workflow. Enforcement would need changes to the Pet Owner app and is not
+                      yet implemented.
+                    </p>
+                  </span>
                 </label>
-                <textarea
-                  id="maintenance-message"
-                  className="textarea"
-                  value={form.maintenance_message}
-                  onChange={(event) => update('maintenance_message', event.target.value)}
-                  placeholder="VetLink is read-only while we upgrade the database."
-                />
+                <div className="control">
+                  <label className="control__label" htmlFor="maintenance-message">
+                    Message shown to staff
+                  </label>
+                  <textarea
+                    id="maintenance-message"
+                    className="textarea"
+                    value={form.maintenance_message}
+                    onChange={(event) => update('maintenance_message', event.target.value)}
+                    placeholder="VetLink is read-only while we upgrade the database."
+                  />
+                </div>
               </div>
-            </div>
-          </Panel>
+            </Panel>
+          ) : null}
         </div>
       </div>
 

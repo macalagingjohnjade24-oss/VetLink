@@ -8,7 +8,7 @@ import { Button } from '../../components/Button';
 import { ClinicPhotoCard } from '../../components/ClinicPhotoCard';
 import { Screen } from '../../components/Screen';
 import { SearchField } from '../../components/SearchField';
-import { ErrorState, LoadingState } from '../../components/States';
+import { EmptyState, ErrorState, LoadingState } from '../../components/States';
 import type { Clinic } from '../../data/mockClinics';
 import { clinicService } from '../../services/clinicService';
 import { errorMessage } from '../../utils/errors';
@@ -94,7 +94,15 @@ export function ClinicDiscoveryScreen({ navigation }: ClinicsScreenProps<'Clinic
         <ErrorState title="We couldn’t load clinics" message={error} onRetry={() => void load()} />
       ) : null}
 
-      {!loading && !error ? (
+      {!loading && !error && nearby.length === 0 && featured.length === 0 ? (
+        <EmptyState
+          icon="business-outline"
+          title="No clinics yet"
+          message="Registered clinics appear here after their application is approved."
+        />
+      ) : null}
+
+      {!loading && !error && (nearby.length > 0 || featured.length > 0) ? (
         <>
           <AppText variant="screenTitle">Nearby clinics</AppText>
           {nearby.map((clinic) => (
@@ -105,16 +113,20 @@ export function ClinicDiscoveryScreen({ navigation }: ClinicsScreenProps<'Clinic
             />
           ))}
 
-          <AppText variant="screenTitle" style={styles.sectionGap}>
-            Featured clinic
-          </AppText>
-          {featured.map((clinic) => (
-            <ClinicPhotoCard
-              key={clinic.id}
-              clinic={clinic}
-              onPress={() => navigation.navigate('ClinicDetails', { clinicId: clinic.id })}
-            />
-          ))}
+          {featured.length ? (
+            <>
+              <AppText variant="screenTitle" style={styles.sectionGap}>
+                Featured clinic
+              </AppText>
+              {featured.map((clinic) => (
+                <ClinicPhotoCard
+                  key={clinic.id}
+                  clinic={clinic}
+                  onPress={() => navigation.navigate('ClinicDetails', { clinicId: clinic.id })}
+                />
+              ))}
+            </>
+          ) : null}
         </>
       ) : null}
     </Screen>

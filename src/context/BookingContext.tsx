@@ -3,6 +3,7 @@ import type { Appointment, AppointmentStatus } from '../data/mockAppointments';
 import { CLINICS } from '../data/mockClinics';
 import { appointmentService } from '../services/appointmentService';
 import { bookingService } from '../services/bookingService';
+import { clinicService } from '../services/clinicService';
 import { errorMessage } from '../utils/errors';
 import { useAuth } from './AuthContext';
 import { usePets } from './PetContext';
@@ -75,7 +76,12 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     }
     setError(null);
     try {
-      setAppointments(await appointmentService.list());
+      const [list] = await Promise.all([
+        appointmentService.list(),
+        // Appointments render clinic names from the shared clinic cache.
+        clinicService.list().catch(() => []),
+      ]);
+      setAppointments(list);
     } catch (err) {
       setAppointments([]);
       setError(errorMessage(err, 'We couldn’t load your appointments.'));

@@ -169,18 +169,22 @@ export function HomeScreen({ navigation }: HomeScreenProps<'Home'>) {
         </>
       ) : null}
 
-      <SectionHeader title="Recently viewed clinics" />
-      {recentClinics.map((recent) => (
-        <ClinicCard
-          key={recent.id}
-          clinic={recent}
-          onPress={() =>
-            navigation
-              .getParent<BottomTabNavigationProp<TabParamList>>()
-              ?.navigate('ClinicsTab', { screen: 'ClinicDetails', params: { clinicId: recent.id } })
-          }
-        />
-      ))}
+      {recentClinics.length ? (
+        <>
+          <SectionHeader title="Recently viewed clinics" />
+          {recentClinics.map((recent) => (
+            <ClinicCard
+              key={recent.id}
+              clinic={recent}
+              onPress={() =>
+                navigation
+                  .getParent<BottomTabNavigationProp<TabParamList>>()
+                  ?.navigate('ClinicsTab', { screen: 'ClinicDetails', params: { clinicId: recent.id } })
+              }
+            />
+          ))}
+        </>
+      ) : null}
 
       <Button
         label="Ask the VetLink AI Assistant"

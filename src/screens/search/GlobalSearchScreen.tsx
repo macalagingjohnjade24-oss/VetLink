@@ -33,7 +33,8 @@ export function GlobalSearchScreen({ navigation }: HomeScreenProps<'GlobalSearch
     let active = true;
     (async () => {
       try {
-        const [services, clinics] = await Promise.all([clinicService.allServices(), clinicService.list()]);
+        const clinics = await clinicService.list();
+        const services = await clinicService.allServices();
         if (!active) return;
         const unique: ServiceWithClinic[] = [];
         for (const service of services) {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { AppHeader } from '../../components/AppHeader';
@@ -7,8 +7,11 @@ import { BookingStep } from '../../components/BookingStep';
 import { Button } from '../../components/Button';
 import { HelpNote } from '../../components/HelpNote';
 import { Screen } from '../../components/Screen';
+import { EmptyState, ErrorState, LoadingState } from '../../components/States';
 import { useBooking } from '../../context/BookingContext';
-import { CLINICS } from '../../data/mockClinics';
+import type { Clinic } from '../../data/mockClinics';
+import { clinicService } from '../../services/clinicService';
+import { errorMessage } from '../../utils/errors';
 import { colors, radii, spacing } from '../../theme';
 import type { BookingsScreenProps, TabParamList } from '../../navigation/types';
 
@@ -17,12 +20,32 @@ export function SelectClinicScreen({ navigation, route }: BookingsScreenProps<'B
   const { draft, updateDraft } = useBooking();
   const preselected = route.params?.clinicId;
   const preselectedService = route.params?.serviceId;
+  const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (preselected) updateDraft({ clinicId: preselected, serviceId: preselectedService ?? null });
     // Only seed the draft when the screen is opened with a clinic from the locator.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preselected, preselectedService]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setClinics(await clinicService.list());
+    } catch (err) {
+      setClinics([]);
+      setError(errorMessage(err, 'We couldn’t load the clinic list.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const openClinicDetails = (clinicId: string) =>
     navigation
@@ -39,7 +62,21 @@ export function SelectClinicScreen({ navigation, route }: BookingsScreenProps<'B
         You can pick a different clinic at any point before confirming.
       </AppText>
 
-      {CLINICS.map((clinic) => {
+      {loading ? <LoadingState label="Loading clinics…" /> : null}
+
+      {!loading && error ? (
+        <ErrorState title="We couldn’t load clinics" message={error} onRetry={() => void load()} />
+      ) : null}
+
+      {!loading && !error && clinics.length === 0 ? (
+        <EmptyState
+          icon="business-outline"
+          title="No clinics available yet"
+          message="Registered clinics appear here after their application is approved."
+        />
+      ) : null}
+
+      {!loading && !error && clinics.map((clinic) => {
         const selected = draft.clinicId === clinic.id;
         return (
           <View key={clinic.id} style={[styles.clinicCard, selected && styles.clinicCardSelected]}>

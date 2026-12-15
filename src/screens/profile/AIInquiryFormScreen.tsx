@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { AppText } from '../../components/AppText';
@@ -10,8 +10,9 @@ import { Screen } from '../../components/Screen';
 import { useAuth } from '../../context/AuthContext';
 import { usePets } from '../../context/PetContext';
 import { INQUIRY_CATEGORIES, type InquiryCategory } from '../../data/mockAssistant';
-import { CLINICS } from '../../data/mockClinics';
+import type { Clinic } from '../../data/mockClinics';
 import { clinicInquiryService } from '../../services/clinicInquiryService';
+import { clinicService } from '../../services/clinicService';
 import { colors, spacing } from '../../theme';
 import type { AIScreenProps } from '../../navigation/types';
 
@@ -30,10 +31,28 @@ export function AIInquiryFormScreen({ navigation, route }: AIScreenProps<'AIInqu
   const [petSpecies, setPetSpecies] = useState<string>(firstPet?.species ?? '');
   const [category, setCategory] = useState<InquiryCategory>(route.params?.category ?? 'Appointment assistance');
   const [details, setDetails] = useState(route.params?.details ?? '');
-  const [clinicId, setClinicId] = useState(CLINICS[0].id);
+  const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [clinicId, setClinicId] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    clinicService
+      .list()
+      .then((list) => {
+        if (!active) return;
+        setClinics(list);
+        setClinicId((current) => current || list[0]?.id || '');
+      })
+      .catch(() => {
+        if (active) setClinics([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const submit = async () => {
     setError(null);
@@ -49,7 +68,11 @@ export function AIInquiryFormScreen({ navigation, route }: AIScreenProps<'AIInqu
       setError('Tick the consent box so clinic staff can review your inquiry.');
       return;
     }
-    const clinic = CLINICS.find((item) => item.id === clinicId) ?? CLINICS[0];
+    const clinic = clinics.find((item) => item.id === clinicId);
+    if (!clinic) {
+      setError('Choose a registered clinic for your inquiry.');
+      return;
+    }
     setSubmitting(true);
     try {
       const inquiry = await clinicInquiryService.submit({
@@ -104,17 +127,21 @@ export function AIInquiryFormScreen({ navigation, route }: AIScreenProps<'AIInqu
       </View>
 
       <AppText variant="label">Preferred clinic</AppText>
-      <View style={styles.options}>
-        {CLINICS.map((clinic) => (
-          <ChoiceRow
-            key={clinic.id}
-            mode="radio"
-            label={clinic.name}
-            selected={clinicId === clinic.id}
-            onPress={() => setClinicId(clinic.id)}
-          />
-        ))}
-      </View>
+      {clinics.length ? (
+        <View style={styles.options}>
+          {clinics.map((clinic) => (
+            <ChoiceRow
+              key={clinic.id}
+              mode="radio"
+              label={clinic.name}
+              selected={clinicId === clinic.id}
+              onPress={() => setClinicId(clinic.id)}
+            />
+          ))}
+        </View>
+      ) : (
+        <HelpNote>No registered clinics are available yet. Your inquiry can be sent once a clinic is approved.</HelpNote>
+      )}
 
       <HelpNote>
         <ChoiceRow mode="checkbox" label={CONSENT_COPY} selected={consent} onPress={() => setConsent(!consent)} />

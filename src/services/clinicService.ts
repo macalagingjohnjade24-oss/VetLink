@@ -64,46 +64,72 @@ export function shortClinicName(name: string): string {
   return name.replace(/\s+Veterinary Clinic$/, '').replace(/\s+Animal Clinic$/, '');
 }
 
+/** A fresh live catalogue is reused for this long so screens loading together share one request. */
+const CATALOGUE_TTL_MS = 15_000;
+let cachedAt = 0;
+let pendingCatalogue: Promise<Clinic[]> | null = null;
+
 /** Keeps `data/mockClinics`' CLINICS array pointing at the live catalogue (screens read it synchronously). */
-function publish(clinics: Clinic[]) {
+function publish(clinics: Clinic[]): Clinic[] {
   CLINICS.length = 0;
   CLINICS.push(...clinics);
   return clinics;
 }
 
+/** Loads registered clinics (approved applications only) into the shared cache. */
 async function loadCatalogue(): Promise<Clinic[]> {
-  const client = requireSupabase();
-  const [{ data: clinicRows, error: clinicError }, { data: serviceRows, error: serviceError }] = await Promise.all([
-    client.from('clinics').select('*').eq('status', 'approved').order('clinic_name'),
-    client.from('clinic_services').select('*').eq('availability', 'available').order('price'),
-  ]);
-  if (clinicError) throw new Error(clinicError.message);
-  if (serviceError) throw new Error(serviceError.message);
+  if (cachedAt && Date.now() - cachedAt < CATALOGUE_TTL_MS) return [...CLINICS];
+  if (pendingCatalogue) return pendingCatalogue;
 
-  const rows = (clinicRows ?? []) as ClinicRow[];
-  const services = (serviceRows ?? []) as ClinicServiceRow[];
-  const mapped = rows.map((row) => mapClinic(row, services));
-  // Real distances from the owner when their position is known; otherwise the
-  // distance stored on each clinic row stands.
-  return publish(withDistances(mapped, locationService.current() ?? (await locationService.quiet())));
+  const request = (async () => {
+    const client = requireSupabase();
+    const [{ data: clinicRows, error: clinicError }, { data: serviceRows, error: serviceError }] = await Promise.all([
+      client.from('clinics').select('*').eq('status', 'approved').order('clinic_name'),
+      client.from('clinic_services').select('*').eq('availability', 'available').order('price'),
+    ]);
+    if (clinicError) throw new Error(clinicError.message);
+    if (serviceError) throw new Error(serviceError.message);
+
+    const rows = (clinicRows ?? []) as ClinicRow[];
+    const services = (serviceRows ?? []) as ClinicServiceRow[];
+    const mapped = rows.map((row) => mapClinic(row, services));
+    // Real distances from the owner when their position is known; otherwise the
+    // distance stored on each clinic row stands.
+    const located = withDistances(mapped, locationService.current() ?? (await locationService.quiet()));
+    cachedAt = Date.now();
+    return publish(located);
+  })();
+
+  pendingCatalogue = request;
+  try {
+    return await request;
+  } finally {
+    if (pendingCatalogue === request) pendingCatalogue = null;
+  }
+}
+
+/** Registered clinics only. The offline demo shows no clinics. */
+async function catalogue(): Promise<Clinic[]> {
+  if (offlineMode.isActive()) {
+    cachedAt = 0;
+    return publish([]);
+  }
+  return loadCatalogue();
 }
 
 export const clinicService = {
   async list(): Promise<Clinic[]> {
-    if (offlineMode.isActive()) return [...CLINICS];
-    return loadCatalogue();
+    return [...(await catalogue())];
   },
 
   async discover(filters: ClinicFilters): Promise<Clinic[]> {
-    if (offlineMode.isActive()) return applyFilters(withDistances(CLINICS, locationService.current()), filters);
-    return applyFilters(await loadCatalogue(), filters);
+    return applyFilters(await catalogue(), filters);
   },
 
   async getById(id: string): Promise<Clinic | null> {
-    const cached = CLINICS.find((clinic) => clinic.id === id);
-    if (cached) return cached;
-    if (offlineMode.isActive()) return null;
-    await loadCatalogue();
+    if (!CLINICS.some((clinic) => clinic.id === id)) {
+      await catalogue();
+    }
     return CLINICS.find((clinic) => clinic.id === id) ?? null;
   },
 
@@ -114,21 +140,25 @@ export const clinicService = {
 
   /** Discovery "recently viewed" has no server-side history table; nearest clinics stand in. */
   async recentlyViewed(): Promise<Clinic[]> {
-    return [...CLINICS].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 2);
+    const clinics = await catalogue();
+    return [...clinics].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 2);
   },
 
   async featured(): Promise<Clinic[]> {
-    return CLINICS.filter((clinic) => clinic.featured);
+    const clinics = await catalogue();
+    return clinics.filter((clinic) => clinic.featured);
   },
 
   async allServices(): Promise<ServiceWithClinic[]> {
-    return CLINICS.flatMap((clinic) =>
+    const clinics = await catalogue();
+    return clinics.flatMap((clinic) =>
       clinic.services.map((service) => ({ ...service, clinicId: clinic.id, clinicName: clinic.name })),
     );
   },
 
   /** Kept for the home dashboard / notifications callers. */
   async nearby(): Promise<Clinic[]> {
-    return [...CLINICS].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 3);
+    const clinics = await catalogue();
+    return [...clinics].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 3);
   },
 };

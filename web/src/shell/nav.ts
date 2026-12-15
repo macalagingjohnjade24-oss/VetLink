@@ -9,6 +9,8 @@ export type NavItem = {
   code: string;
   /** Build phase that delivers it (see the Phase 1 plan). */
   phase: number;
+  /** Keeps the screen and route available, but leaves it out of the sidebar. */
+  hidden?: boolean;
 };
 
 /**
@@ -63,9 +65,9 @@ export const NAV: Record<ConsoleRole, NavItem[]> = {
     { path: '/system-admin/accounts', label: 'Clinic accounts', icon: 'shield', code: 'SA-06', phase: 3 },
     { path: '/system-admin/users', label: 'Platform users', icon: 'users', code: 'SA-08', phase: 3 },
     { path: '/system-admin/roles', label: 'Roles & access', icon: 'lock', code: 'SA-10', phase: 3 },
-    { path: '/system-admin/monitoring', label: 'Monitoring', icon: 'chart', code: 'SA-11', phase: 3 },
-    { path: '/system-admin/reports', label: 'Reports & analytics', icon: 'chart', code: 'SA-12', phase: 3 },
-    { path: '/system-admin/audit', label: 'Audit logs', icon: 'clock', code: 'SA-13', phase: 3 },
+    { path: '/system-admin/monitoring', label: 'Monitoring', icon: 'chart', code: 'SA-11', phase: 3, hidden: true },
+    { path: '/system-admin/reports', label: 'Reports & analytics', icon: 'chart', code: 'SA-12', phase: 3, hidden: true },
+    { path: '/system-admin/audit', label: 'Audit logs', icon: 'clock', code: 'SA-13', phase: 3, hidden: true },
     { path: '/system-admin/notifications', label: 'Notifications', icon: 'bell', code: 'SA-14', phase: 3 },
     { path: '/system-admin/settings', label: 'System settings', icon: 'settings', code: 'SA-15', phase: 3 },
     { path: '/system-admin/profile', label: 'My profile', icon: 'user', code: 'SA-16', phase: 3 },

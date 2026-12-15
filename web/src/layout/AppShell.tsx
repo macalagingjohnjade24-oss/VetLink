@@ -28,6 +28,7 @@ export function AppShell({ user, children }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const items = NAV[user.role];
+  const visibleItems = items.filter((item) => !item.hidden);
   // The deepest section that contains this page, so /appointments/owners/123 keeps
   // saying "Pet owners". A page directly under the console root — an appointment,
   // a new booking — names the management screen it is opened from instead.
@@ -122,7 +123,7 @@ export function AppShell({ user, children }: Props) {
         </div>
 
         <nav className="sidebar__nav" aria-label="Workspace sections">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

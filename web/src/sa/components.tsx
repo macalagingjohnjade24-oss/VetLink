@@ -1,8 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/ui/Button';
 import { Icon, type IconName } from '@/ui/Icon';
-import { label } from '@/lib/format';
-import type { TrendPoint } from '@/sa/data';
+import { formatDate, label } from '@/lib/format';
+import { signedDocumentUrl, type ClinicDocument, type TrendPoint } from '@/sa/data';
 
 /** Title + subtitle row used at the top of every console page. */
 export function PageHeader({
@@ -366,6 +366,68 @@ export function Metric({ label: metricLabel, value }: { label: string; value: Re
       <p className="metric__label">{metricLabel}</p>
       <p className="metric__value">{value}</p>
     </div>
+  );
+}
+
+const IMAGE_DOCUMENT = /\.(png|jpe?g|webp|gif)$/i;
+const PDF_DOCUMENT = /\.pdf$/i;
+
+/**
+ * Clickable thumbnail for a private clinic document. Images load a short-lived
+ * signed URL for the preview; the whole tile opens the file in a new tab.
+ */
+export function DocumentPreview({
+  document,
+  onOpen,
+}: {
+  document: ClinicDocument;
+  onOpen: (document: ClinicDocument) => void;
+}) {
+  const isImage =
+    IMAGE_DOCUMENT.test(document.name) || IMAGE_DOCUMENT.test(document.storage_path);
+  const isPdf = PDF_DOCUMENT.test(document.name) || PDF_DOCUMENT.test(document.storage_path);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const title = document.kind ? label(document.kind) : 'Document';
+
+  useEffect(() => {
+    if (!isImage) return;
+    let active = true;
+    signedDocumentUrl(document.storage_path)
+      .then((url) => {
+        if (active) setPreviewUrl(url);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isImage, document.storage_path]);
+
+  return (
+    <button
+      type="button"
+      className="doc-card"
+      onClick={() => onOpen(document)}
+      aria-label={`Open ${title} (${document.name})`}
+      title={`Open ${document.name}`}
+    >
+      <span className="doc-card__preview">
+        {isImage && previewUrl && !failed ? (
+          <img src={previewUrl} alt={title} loading="lazy" />
+        ) : (
+          <span className="doc-card__fallback">
+            <Icon name={isImage ? 'image' : 'file'} size={26} />
+            <span>{isImage ? (failed ? 'Preview unavailable' : 'Loading preview…') : isPdf ? 'PDF' : 'Document'}</span>
+          </span>
+        )}
+      </span>
+      <span className="doc-card__meta">
+        <span className="table__primary">{title}</span>
+        <span className="table__secondary">{formatDate(document.uploaded_at)}</span>
+      </span>
+    </button>
   );
 }
 
